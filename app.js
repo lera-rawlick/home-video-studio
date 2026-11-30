@@ -12,7 +12,10 @@
   }
 
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const money = (n) => n.toLocaleString("ru-RU") + " " + D.currency;
+  // Неразрывный пробел: «600 ₾» никогда не разъезжается на две строки
+  const money = (n) => n.toLocaleString("ru-RU") + "\u00a0" + D.currency;
+  // Свой цвет у каждого блока раздела, чтобы было видно, где кончается один и начинается следующий
+  const ACCENTS = ["#f1c996", "#ff9f7a", "#7fd1c7", "#b9a2ff", "#8fbaff", "#f0e27a", "#ff8fb1"];
   const pad = (i) => String(i + 1).padStart(2, "0");
 
   // Позиции основного списка: есть цена-число, а блок и позиция не помечены budget: false
@@ -33,7 +36,7 @@
     let name = key, href = q, hint = "";
     if (st && st.map) [name, href, hint] = [st.name, st.map, st.address];
     else if (st) [name, href, hint] = [st.name, st.search + encodeURIComponent(q), q];
-    return `<a href="${esc(href)}" target="_blank" rel="noopener"${st && st.map ? ' class="shop"' : ""}><b>${esc(name)}</b><span>${esc(hint)} ↗</span></a>`;
+    return `<a href="${esc(href)}" target="_blank" rel="noopener"${st && st.map ? ' class="shop"' : ""}><span><b>${esc(name)}</b>${hint ? `<small>${esc(hint)}</small>` : ""}</span><i aria-hidden="true">↗</i></a>`;
   }
 
   // Схема расстановки сверху: стена, человек, камера и лучи от источников
@@ -43,6 +46,13 @@
       { x: 262, y: 150, tx: 205, ty: 22, s: 34, c: "#f3eadb", label: "2 — на стену / фон", lx: 306, ly: 178, a: "end" },
     ],
     back: [{ x: 228, y: 58, tx: 166, ty: 116, s: 14, c: "#f1c996", label: "контровой — позади", lx: 306, ly: 46, a: "end" }],
+    all: [
+      { x: 62, y: 168, tx: 160, ty: 122, s: 16, c: "#f3eadb", label: "софтбокс 1", lx: 14, ly: 196, a: "start" },
+      { x: 262, y: 150, tx: 205, ty: 22, s: 34, c: "#f3eadb", label: "софтбокс 2", lx: 306, ly: 178, a: "end" },
+      { x: 214, y: 66, tx: 166, ty: 116, s: 12, c: "#f1c996", label: "контровой", lx: 226, ly: 70, a: "start" },
+      { x: 34, y: 100, tx: 58, ty: 22, s: 20, c: "#f5c542", label: "", lx: 0, ly: 0 },
+      { x: 104, y: 76, tx: 118, ty: 22, s: 20, c: "#4a8cff", label: "цветной ×2", lx: 14, ly: 128, a: "start" },
+    ],
     rgb: [
       { x: 64, y: 92, tx: 110, ty: 22, s: 30, c: "#f5c542", label: "", lx: 0, ly: 0 },
       { x: 256, y: 92, tx: 210, ty: 22, s: 30, c: "#4a8cff", label: "", lx: 0, ly: 0 },
@@ -67,10 +77,10 @@
   }
 
   function price(it) {
-    if (typeof it.price !== "number") return "";
-    let p = `≈ ${money(it.price)}` + (it.priceNote ? ` <small>${esc(it.priceNote)}</small>` : "");
-    if (it.qty > 1) p += ` <small>× ${it.qty} =</small> ${money(it.price * it.qty)}`;
-    return `<div class="price"><span>Примерная стоимость</span>${p}</div>`;
+    if (typeof it.price !== "number") return it.priceText ? `<p class="price"><span>Цена</span><b>${esc(it.priceText)}</b></p>` : "";
+    let p = `<b>≈\u00a0${money(it.price)}</b>` + (it.priceNote ? ` ${esc(it.priceNote)}` : "");
+    if (it.qty > 1) p += ` × ${it.qty}\u00a0=\u00a0<b>${money(it.price * it.qty)}</b>`;
+    return `<p class="price"><span>Примерная стоимость</span>${p}</p>`;
   }
 
   function appCard(it) {
@@ -80,7 +90,7 @@
   }
 
   // Одна карточка внутри раскрывающегося блока
-  function piece(it) {
+  function piece(it, b = {}) {
     if (it.app) return appCard(it);
     const ph = it.img
       ? `<div class="ph${it.full ? " full" : ""}"><img src="${esc(it.img)}" alt="${esc(it.name || "")}" loading="lazy"></div>`
@@ -98,7 +108,9 @@
       ${it.diagram ? `<div class="diagram"><span class="node">${esc(it.diagram[0])}</span><span class="wifi">${esc(it.diagram[1])}</span><span class="node">${esc(it.diagram[2])}</span></div>` : ""}
       ${it.steps ? `<ol class="steps">${it.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
       ${it.note ? `<div class="note">${esc(it.note)}</div>` : ""}
-      ${it.links ? `<details class="buy"><summary>🛒 Где купить</summary><div class="links">${it.links.map(link).join("")}</div></details>` : ""}
+      ${!it.links ? "" : b.plainBuy
+        ? `<h4>${esc(b.buyTitle || "Где купить")}</h4><div class="links">${it.links.map(link).join("")}</div>`
+        : `<details class="buy"><summary>🛒 Где купить</summary><div class="links">${it.links.map(link).join("")}</div></details>`}
       ${price(it)}
     </div>`;
   }
@@ -113,16 +125,16 @@
   }
 
   // Блок раздела: красная плашка (alert) или раскрывающийся блок с карточками
-  function block(b) {
+  function block(b, i) {
     if (b.alert) return `<div class="note alert"><b>⚠️ ${esc(b.title)}</b>${esc(b.text)}</div>`;
     // Подсказка в шапке — только когда блок и есть одна позиция без своего названия (как в «Свете»)
     const one = b.items && b.items.length === 1 && !b.items[0].name ? b.items[0] : null;
     const hint = one && one.qty ? `рекомендуется ${one.qty} шт.` : "";
     let body = "";
     if (b.budgetTable) body = budgetTable();
-    else if (b.items && b.items.length) body = b.items.map(piece).join("");
+    else if (b.items && b.items.length) body = b.items.map((it) => piece(it, b)).join("");
     else if (b.empty) body = `<p class="empty">${esc(b.empty)}</p>`;
-    return `<details class="acc${b.budgetTable ? " hl" : ""}"${b.open ? " open" : ""}><summary><span>${esc(b.title)}</span>
+    return `<details class="acc${b.budgetTable ? " hl" : ""}" style="--ac:${ACCENTS[i % ACCENTS.length]}"${b.open ? " open" : ""}><summary><span>${esc(b.title)}</span>
       ${hint ? `<small>${esc(hint)}</small>` : ""}</summary><div class="acc-body">${body}</div></details>`;
   }
 
@@ -136,7 +148,7 @@
   function home() {
     return `${topbar()}<section class="hero"><div><div class="eyebrow">Home video studio · гид</div>
       <h1>${esc(D.title)}</h1><p>${esc(D.subtitle)}</p></div></section>
-      <main class="wrap"><div class="tiles">${D.sections.map((s, i) => `<a class="tile" href="#${s.id}">
+      <main class="wrap">${D.start ? `<section class="start"><h2>Как пользоваться гидом</h2><ol>${D.start.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : ""}<div class="tiles">${D.sections.map((s, i) => `<a class="tile" href="#${s.id}">
         <span class="ic" aria-hidden="true">${s.icon}</span><div><small>${pad(i)}</small><h2>${esc(s.title)}</h2></div></a>`).join("")}</div>
       </main>`;
   }
