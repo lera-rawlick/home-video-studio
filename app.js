@@ -14,8 +14,6 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // Неразрывный пробел: «600 ₾» никогда не разъезжается на две строки
   const money = (n) => n.toLocaleString("ru-RU") + "\u00a0" + D.currency;
-  // Свой цвет у каждого блока раздела, чтобы было видно, где кончается один и начинается следующий
-  const ACCENTS = ["#f1c996", "#ff9f7a", "#7fd1c7", "#b9a2ff", "#8fbaff", "#f0e27a", "#ff8fb1"];
   const pad = (i) => String(i + 1).padStart(2, "0");
 
   // Позиции основного списка: есть цена-число, а блок и позиция не помечены budget: false
@@ -125,7 +123,9 @@
   }
 
   // Блок раздела: красная плашка (alert) или раскрывающийся блок с карточками
-  function block(b, i) {
+  function block(b) {
+    // plain: блок без раскрывашки — заголовок и содержимое видны сразу
+    if (b.plain) return `<section class="plain"><h2>${esc(b.title)}</h2>${b.items.map((it) => piece(it, b)).join("")}</section>`;
     if (b.alert) return `<div class="note alert"><b>⚠️ ${esc(b.title)}</b>${esc(b.text)}</div>`;
     // Подсказка в шапке — только когда блок и есть одна позиция без своего названия (как в «Свете»)
     const one = b.items && b.items.length === 1 && !b.items[0].name ? b.items[0] : null;
@@ -134,7 +134,7 @@
     if (b.budgetTable) body = budgetTable();
     else if (b.items && b.items.length) body = b.items.map((it) => piece(it, b)).join("");
     else if (b.empty) body = `<p class="empty">${esc(b.empty)}</p>`;
-    return `<details class="acc${b.budgetTable ? " hl" : ""}" style="--ac:${ACCENTS[i % ACCENTS.length]}"${b.open ? " open" : ""}><summary><span>${esc(b.title)}</span>
+    return `<details class="acc"${b.open ? " open" : ""}><summary><span>${esc(b.title)}</span>
       ${hint ? `<small>${esc(hint)}</small>` : ""}</summary><div class="acc-body">${body}</div></details>`;
   }
 
@@ -148,7 +148,7 @@
   function home() {
     return `${topbar()}<section class="hero"><div><div class="eyebrow">Home video studio · гид</div>
       <h1>${esc(D.title)}</h1><p>${esc(D.subtitle)}</p></div></section>
-      <main class="wrap">${D.start ? `<section class="start"><h2>Как пользоваться гидом</h2><ol>${D.start.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : ""}<div class="tiles">${D.sections.map((s, i) => `<a class="tile" href="#${s.id}">
+      <main class="wrap"><div class="tiles">${D.sections.map((s, i) => `<a class="tile" href="#${s.id}">
         <span class="ic" aria-hidden="true">${s.icon}</span><div><small>${pad(i)}</small><h2>${esc(s.title)}</h2></div></a>`).join("")}</div>
       </main>`;
   }
