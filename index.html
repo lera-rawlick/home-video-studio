@@ -161,7 +161,9 @@ p,li{text-wrap:pretty}
 </head>
 <body>
 <div id="app"></div>
-<script src="data.js"></script>
-<script src="app.js"></script>
+<!-- Метка времени в адресе: телефон не берёт старые data.js/app.js из кэша, правки видны сразу -->
+<script>
+for (const f of ["data.js", "app.js"]) document.write('<script src="' + f + '?t=' + Date.now() + '"><\/script>');
+</script>
 </body>
 </html>
